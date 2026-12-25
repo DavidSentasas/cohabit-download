@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download Cohabit</title>
+<meta name="description" content="A co-op space survival game for 1 to 10 players. Free on Android and Windows.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#04131f">
+<meta property="og:title" content="Cohabit">
+<meta property="og:description" content="Co-op space survival for 1 to 10 players. Free on Android and Windows.">
+<meta property="og:image" content="https://davidsentasas.github.io/cohabit-download/share.jpg">
+<link rel="icon" href="icon.png">
+<style>
+@font-face { font-family: Barlow; font-weight: 500; src: url(barlow-500.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Barlow; font-weight: 700; src: url(barlow-700.woff2) format("woff2"); font-display: swap; }
+:root { --ink: #04131f; --paper: #f4ead8; --dim: #a9b7b8; --amber: #ffb347; --line: #24424d; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ink); color: var(--paper); font: 500 1.25rem/1.45 Barlow, "Arial Narrow", sans-serif; }
+.top { min-height: 82svh; display: grid; align-items: center; padding: 3rem clamp(1.25rem, 6vw, 6rem);
+  background: linear-gradient(to top, var(--ink), transparent 22%), url(title.jpg) right center / cover; }
+.top > div { max-width: 27rem; }
+h1 { font-size: clamp(4.5rem, 10vw, 7.5rem); line-height: .9; margin: 0 0 1rem; }
+h2 { font-size: 1.9rem; line-height: 1.1; margin: 0 0 .75rem; }
+p { margin: 0 0 1.5rem; }
+.get { display: grid; gap: .75rem; }
+.get a { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 4rem; padding: .6rem 1.25rem;
+  font-weight: 700; font-size: 1.45rem; line-height: 1.15; text-decoration: none; color: var(--paper); background: #0c2733; border: 2px solid var(--line); }
+.get a.main { background: var(--amber); border-color: var(--amber); color: var(--ink); }
+.get a:hover { border-color: var(--paper); }
+a:focus-visible { outline: 3px solid var(--paper); outline-offset: 3px; }
+.get span { font-weight: 500; font-size: 1.1rem; white-space: nowrap; }
+.small { color: var(--dim); font-size: 1.1rem; margin: 1rem 0 0; }
+.how { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 2.5rem clamp(2rem, 5vw, 4rem);
+  padding: 3rem clamp(1.25rem, 6vw, 6rem) 4rem; max-width: 90rem; }
+ol { margin: 0; padding-left: 1.3rem; }
+li { margin-bottom: .5rem; }
+li::marker { color: var(--amber); font-weight: 700; }
+@media (max-width: 760px) {
+  .top { min-height: 0; padding: 0 1.25rem 1rem; background: none; }
+  .top::before { content: ""; height: 44svh; margin: 0 -1.25rem -2.5rem;
+    background: linear-gradient(to top, var(--ink), transparent 35%), url(title-phone.jpg) 60% center / cover; }
+  .top > div { max-width: none; }
+  .how { padding-inline: 1.25rem; }
+}
+</style>
+</head>
+<body>
+<main>
+  <section class="top">
+    <div>
+      <h1>Cohabit</h1>
+      <p>Earth is gone. Land your rocket on a strange planet, gather by day, survive the night together, and decide if this one is home.</p>
+      <div class="get">
+        <a class="main" id="android" href="https://github.com/DavidSentasas/cohabit-download/releases/latest/download/Cohabit.apk">Download for Android <span>74 MB</span></a>
+        <a id="windows" href="https://github.com/DavidSentasas/cohabit-download/releases/latest/download/Cohabit-Windows.zip">Download for Windows <span>127 MB</span></a>
+      </div>
+      <p class="small">Version 0.9. Free, for 1 to 10 players.</p>
+    </div>
+  </section>
+  <section class="how">
+    <div>
+      <h2>On Android</h2>
+      <ol>
+        <li>Tap Download for Android and wait for it to finish.</li>
+        <li>Open Cohabit.apk from your notifications or Downloads.</li>
+        <li>If your phone asks, allow your browser to install apps, then tap Install.</li>
+      </ol>
+    </div>
+    <div>
+      <h2>On Windows</h2>
+      <ol>
+        <li>Right-click the downloaded file and choose Extract All.</li>
+        <li>Open the new folder and run Cohabit.exe.</li>
+        <li>Keep all the files in that folder together.</li>
+      </ol>
+    </div>
+    <div>
+      <h2>Playing together</h2>
+      <ol>
+        <li>Get everyone on the same Wi-Fi, with the same version.</li>
+        <li>One person on a Windows PC chooses Play on this PC.</li>
+        <li>Everyone else types the address on that screen and chooses Join.</li>
+      </ol>
+      <p class="small">On an iPhone? There is no iPhone version, so join from a Windows PC.</p>
+    </div>
+  </section>
+</main>
+<script>
+// Put the visitor's own system first.
+if (/Windows/.test(navigator.userAgent)) {
+  const a = document.getElementById("android"), w = document.getElementById("windows");
+  a.classList.remove("main");
+  w.classList.add("main");
+  a.before(w);
+}
+</script>
+</body>
+</html>
