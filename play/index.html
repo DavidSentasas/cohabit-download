@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Cohabit</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0e1a24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Cohabit">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+html, body { margin: 0; height: 100%; background: #0e1a24; color: #f4ead8; overflow: hidden; overscroll-behavior: none; touch-action: none;
+  font: 500 20px/1.4 "Barlow Condensed", "Avenir Next Condensed", "Arial Narrow", sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#canvas { display: block; outline: none; }
+.over { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: #0e1a24; }
+.over[hidden] { display: none; }
+.over h1 { margin: 0; font-size: 56px; line-height: 1; }
+.over p { margin: 0; max-width: 26em; }
+#bar { width: min(320px, 70vw); height: 6px; background: #24424d; }
+#bar i { display: block; height: 100%; width: 0; background: #ffb347; }
+button { font: inherit; font-weight: 700; padding: 12px 28px; border: 0; background: #ffb347; color: #0e1a24; }
+#turn { z-index: 2; }
+body:not(.phone) #turn { display: none; }
+@media (orientation: landscape) { #turn { display: none; } }
+</style>
+
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div class="over" id="load"><h1>Cohabit</h1><div id="bar"><i></i></div><p id="said">Loading</p></div>
+<div class="over" id="turn"><h1>Turn your phone sideways</h1><p>If the picture does not turn, switch off the rotation lock.</p></div>
+<div class="over" id="broke" hidden><h1>The game stopped</h1><p id="why"></p><button onclick="location.reload()">Load it again</button></div>
+<script>
+// What the game asks the page for. The game calls these through JavaScriptBridge.
+const $ = (id) => document.getElementById(id);
+const LATE = 'cohabit-late';
+let planet = null, crew = null, line = null, heard = [], awake = null;
+window.cohabit = {
+  phone: /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1),
+  crew: /^[A-Za-z]{4}$/.test(new URLSearchParams(location.search).get('crew') ?? '') ? new URLSearchParams(location.search).get('crew').toUpperCase() : '',
+  lan: window.cohabitLan ? location.host : '', // the PC this page came from, when a crew is playing on one
+  invite(code) {
+    const url = new URL('?crew=' + code, location.href.split(/[?#]/)[0]).href;
+    const copy = () => prompt('Copy this link and send it to your friends', url);
+    if (navigator.share) navigator.share({ title: 'Cohabit', text: `Join my crew in Cohabit. Crew code ${code}.`, url }).catch((e) => { if (e.name !== 'AbortError') copy(); });
+    else copy();
+  },
+  loops: new URL('loops/', location.href).href,
+  // The planet runs in a worker, with the same rules as the PC version (server/src/web.mjs).
+  start(run, load, code) {
+    this.stop();
+    const doors = new Map(); // friend -> how to answer them
+    planet = new Worker('planet.js');
+    planet.onmessage = ({ data }) => {
+      if (data.to) return doors.get(data.to)?.(data.s);
+      // While the page is out of sight the game does not run, so the page keeps the save itself.
+      if (data.save && document.hidden) try { localStorage.setItem(LATE, data.s); } catch { /* the save before this one still stands */ }
+      heard.push(data.s);
+    };
+    planet.onerror = (e) => { console.error(e.message); heard.push(JSON.stringify({ t: 'no', text: 'The planet stopped working. Pick Continue to go back to the last save.' })); };
+    planet.postMessage({ start: true, run, load });
+    if (code) crew = crewLines.host(code, {
+      join(key, send) { doors.set(key, send); planet?.postMessage({ join: key }); },
+      said(key, s) { planet?.postMessage({ from: key, s }); },
+      left(key) { doors.delete(key); planet?.postMessage({ left: key }); },
+    });
+    stayAwake();
+  },
+  // Goes to the planet in a friend's browser instead.
+  join(code) {
+    this.stop();
+    line = crewLines.join(code, { said: (s) => heard.push(s), lost: (text) => heard.push(JSON.stringify({ t: 'no', text })) });
+    stayAwake();
+  },
+  send(s) { if (line) line.send(s); else planet?.postMessage({ s }); },
+  take() { const s = heard.join('\n'); heard = []; return s; },
+  stop() { crew?.close(); line?.close(); planet?.terminate(); planet = crew = line = null; heard = []; awake?.release().catch(() => {}); awake = null; },
+  late() { try { const s = localStorage.getItem(LATE) ?? ''; localStorage.removeItem(LATE); return s; } catch { return ''; } },
+  forget() { try { localStorage.removeItem(LATE); } catch { /* nothing kept */ } },
+  ask(question, was) { return prompt(question, was); },
+};
+// A crew's planet stops when the phone of whoever started it goes dark, so the screen stays on.
+async function stayAwake() {
+  if (!planet && !line) return;
+  try { awake = await navigator.wakeLock.request('screen'); } catch { /* not every browser can */ }
+}
+document.body.classList.toggle('phone', cohabit.phone);
+document.addEventListener('visibilitychange', () => {
+  // Friends go on without the host looking, as long as the browser lets it. A phone stops the page anyway.
+  planet?.postMessage({ asleep: document.hidden && (cohabit.phone || !crew?.guests) });
+  if (!document.hidden) stayAwake();
+  if (!document.hidden) cohabit.forget(); // the game is still here and writes that save itself
+});
+// Without this the ring switch on an iPhone silences the game.
+try { navigator.audioSession.type = 'playback'; } catch { /* older phones */ }
+// iPhones number their touches with any number at all, and the game expects 0, 1, 2 and so on.
+const fingers = new Map(), number = Object.getOwnPropertyDescriptor(window.Touch?.prototype ?? {}, 'identifier')?.get;
+if (number) {
+  window.addEventListener('touchstart', (e) => {
+    const now = new Set([...e.touches].map((t) => number.call(t)));
+    for (const id of fingers.keys()) if (!now.has(id)) fingers.delete(id);
+    for (const t of e.changedTouches) { let n = 0; while ([...fingers.values()].includes(n)) n++; if (!fingers.has(number.call(t))) fingers.set(number.call(t), n); }
+  }, { capture: true, passive: true });
+  Object.defineProperty(Touch.prototype, 'identifier', { configurable: true, get() { const id = number.call(this); return fingers.get(id) ?? id; } });
+}
+// Safari zooms and scrolls on some gestures even when told not to.
+for (const k of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick', 'contextmenu']) document.addEventListener(k, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+let tapped = 0; // two quick taps, like on Attack, are not a zoom
+document.addEventListener('touchend', (e) => { if (e.timeStamp - tapped < 350 && e.cancelable && !e.target.closest?.('button')) e.preventDefault(); tapped = e.timeStamp; }, { passive: false });
+
+function broke(why) { $('why').textContent = why; $('broke').hidden = false; }
+$('canvas').addEventListener('webglcontextlost', () => broke('Your phone ran out of room for the picture. Your game was saved within the last 20 seconds.'));
+</script>
+<script src="crew.js"></script>
+<script src="index.js"></script>
+<script>
+const missing = Engine.getMissingFeatures({ threads: false });
+if (missing.length) broke('This browser is too old for the game. It needs: ' + missing.join(', '));
+else new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":9249220,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
+  onProgress(now, all) {
+    const part = all > 0 ? Math.min(1, now / all) : 0;
+    document.querySelector('#bar i').style.width = part * 100 + '%';
+    $('said').textContent = part < 1 ? `Loading ${Math.round(part * 100)}%` : 'Starting';
+  },
+}).then(() => $('load').remove(), (e) => { console.error(e); broke('It could not start. ' + (e?.message ?? e)); });
+</script>
+</body>
+</html>
+
